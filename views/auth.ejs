@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= adminPortal ? 'Admin portal' : 'Sign in' %> | FoodShare</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/common.js"></script>
+  <script defer src="/assets/auth.js"></script>
+</head>
+<body class="auth-page">
+  <aside class="auth-intro">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true">✳</span> FoodShare</a>
+    <div>
+      <p class="eyebrow">Food donation coordination</p>
+      <h1>Surplus food.<br>Shared locally.</h1>
+      <p>Offer food, arrange pickup, and record distribution in one place.</p>
+    </div>
+  </aside>
+  <main class="auth-main">
+    <section class="auth-card" aria-labelledby="auth-heading">
+      <h2 id="auth-heading"><%= adminPortal ? 'Admin portal' : 'Sign in' %></h2>
+      <p id="auth-summary" class="muted"><%= adminPortal ? 'Sign in to review and manage donation records.' : 'Open your FoodShare dashboard.' %></p>
+      <% if (!adminPortal) { %>
+      <div class="auth-switch" aria-label="Account action">
+        <button id="login-mode" type="button" class="secondary" aria-pressed="true">Sign in</button>
+        <button id="register-mode" type="button" class="secondary" aria-pressed="false">Create account</button>
+      </div>
+      <% } %>
+      <form id="auth-form" data-admin-portal="<%= adminPortal %>" novalidate>
+        <% if (!adminPortal) { %>
+        <div id="signup-fields" hidden>
+          <label for="name">Name or organization</label>
+          <input id="name" name="name" autocomplete="organization" aria-describedby="name-error">
+          <small id="name-error" data-error="name"></small>
+        </div>
+        <label for="role">Account role</label>
+        <select id="role" name="role" aria-describedby="role-error">
+          <option value="">Use my account’s role</option>
+          <option value="donor">Food Donor</option>
+          <option value="ngo">NGO</option>
+          <option value="admin">Admin</option>
+        </select>
+        <small id="role-error" data-error="role"></small>
+        <% } %>
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="username" aria-describedby="email-error">
+        <small id="email-error" data-error="email"></small>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" aria-describedby="password-error">
+        <small id="password-error" data-error="password"></small>
+        <p id="auth-message" role="status" class="message" hidden></p>
+        <button id="auth-submit" class="primary" type="submit">Sign in</button>
+      </form>
+      <p class="auth-link"><a class="portal-link" href="<%= adminPortal ? '/' : '/admin' %>"><%= adminPortal ? 'Back to FoodShare' : 'Admin portal' %></a></p>
+    </section>
+  </main>
+</body>
+</html>

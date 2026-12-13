@@ -1,0 +1,1178 @@
+{
+  "info": {
+    "name": "FoodShare | Lab demonstration",
+    "description": "Seed the development database, start the app, then run all requests in numeric order with cookies enabled. Each run creates its own donations and registration examples.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Reset cookie session and initialize this run",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('runId', Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8));",
+              "pm.collectionVariables.set('preparedAt', new Date(Date.now() - 20 * 60 * 1000).toISOString());",
+              "pm.collectionVariables.set('riceBy', new Date(Date.now() + 45 * 60 * 1000).toISOString());",
+              "pm.collectionVariables.set('breadBy', new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "02 Reject public Admin registration",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test(\"Role validation\", () => { pm.expect(pm.response.json().fields).to.have.property('role'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Public Admin attempt\",\n  \"email\": \"admin-{{runId}}@example.test\",\n  \"password\": \"{{demoPassword}}\",\n  \"role\": \"admin\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "03 donor signs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Session identity has the expected role\", () => { pm.expect(pm.response.json().user.role).to.eql('donor'); });",
+              "pm.test(\"Session cookie is HTTP-only and SameSite\", () => { pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/HttpOnly.*SameSite=Lax/i); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{donorEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04 Confirm session identity",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Signed-in email\", () => { pm.expect(pm.response.json().user.email).to.eql(pm.environment.get('donorEmail')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
+    {
+      "name": "05 Register a new donor",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test(\"Registered role\", () => { pm.expect(pm.response.json().user.role).to.eql('donor'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Demo donor\",\n  \"email\": \"donor-{{runId}}@example.test\",\n  \"password\": \"{{demoPassword}}\",\n  \"role\": \"donor\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "06 Register a new ngo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test(\"Registered role\", () => { pm.expect(pm.response.json().user.role).to.eql('ngo'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Demo ngo\",\n  \"email\": \"ngo-{{runId}}@example.test\",\n  \"password\": \"{{demoPassword}}\",\n  \"role\": \"ngo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "07 Reject invalid quantity",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test(\"Quantity field error\", () => { pm.expect(pm.response.json().fields).to.have.property('quantity'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"food\": \"Invalid lot {{runId}}\",\n  \"quantity\": 0,\n  \"unit\": \"portions\",\n  \"preparedAt\": \"{{preparedAt}}\",\n  \"pickupLocation\": \"Maple Street Kitchen, east entrance\",\n  \"useBy\": \"{{breadBy}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "08 Create Spare lot",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test(\"Available listing\", () => { pm.expect(pm.response.json().donation.status).to.eql('available'); });",
+              "pm.collectionVariables.set('spareId', pm.response.json().donation.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"food\": \"Spare lot {{runId}}\",\n  \"quantity\": 25,\n  \"unit\": \"portions\",\n  \"preparedAt\": \"{{preparedAt}}\",\n  \"pickupLocation\": \"Maple Street Kitchen, east entrance\",\n  \"useBy\": \"{{breadBy}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "09 Create Bread",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test(\"Available listing\", () => { pm.expect(pm.response.json().donation.status).to.eql('available'); });",
+              "pm.collectionVariables.set('breadId', pm.response.json().donation.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"food\": \"Bread {{runId}}\",\n  \"quantity\": 25,\n  \"unit\": \"portions\",\n  \"preparedAt\": \"{{preparedAt}}\",\n  \"pickupLocation\": \"Maple Street Kitchen, east entrance\",\n  \"useBy\": \"{{breadBy}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "10 Create Vegetable rice",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test(\"Available listing\", () => { pm.expect(pm.response.json().donation.status).to.eql('available'); });",
+              "pm.collectionVariables.set('riceId', pm.response.json().donation.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"food\": \"Vegetable rice {{runId}}\",\n  \"quantity\": 25,\n  \"unit\": \"portions\",\n  \"preparedAt\": \"{{preparedAt}}\",\n  \"pickupLocation\": \"Maple Street Kitchen, east entrance\",\n  \"useBy\": \"{{riceBy}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "11 Read spare listing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Initial quantity\", () => { pm.expect(pm.response.json().donation.quantity).to.eql(25); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{spareId}}"
+      }
+    },
+    {
+      "name": "12 Edit spare listing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Updated quantity\", () => { pm.expect(pm.response.json().donation.quantity).to.eql(30); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations/{{spareId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quantity\": 30\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "13 Read saved edit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Persisted quantity\", () => { pm.expect(pm.response.json().donation.quantity).to.eql(30); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{spareId}}"
+      }
+    },
+    {
+      "name": "14 Delete spare listing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{spareId}}"
+      }
+    },
+    {
+      "name": "15 Confirm deleted listing returns 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{spareId}}"
+      }
+    },
+    {
+      "name": "16 Locate seeded expired listing in donor history",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expired = pm.response.json().donations.find(d => d.food === 'Tomato soup (yesterday’s listing)');",
+              "pm.test(\"Retained as Expired\", () => { pm.expect(expired).to.have.property('status', 'expired'); });",
+              "if (expired) pm.collectionVariables.set(\"expiredId\", expired.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations"
+      }
+    },
+    {
+      "name": "17 donor signs out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "18 Protect API after logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations"
+      }
+    },
+    {
+      "name": "19 ngo signs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Session identity has the expected role\", () => { pm.expect(pm.response.json().user.role).to.eql('ngo'); });",
+              "pm.test(\"Session cookie is HTTP-only and SameSite\", () => { pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/HttpOnly.*SameSite=Lax/i); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{ngoEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "20 Browse food by expiry priority",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const items = pm.response.json().donations;",
+              "const indexOf = key => items.findIndex(item => item.id === pm.collectionVariables.get(key));",
+              "pm.test(\"Rice comes before bread\", () => { pm.expect(indexOf('riceId')).to.be.at.least(0); pm.expect(indexOf('breadId')).to.be.greaterThan(indexOf('riceId')); });",
+              "pm.test(\"Rice is urgent, bread is available, expired listing is absent\", () => { pm.expect(items[indexOf('riceId')].priority).to.eql('Urgent'); pm.expect(items[indexOf('breadId')].priority).to.eql(null); pm.expect(indexOf('expiredId')).to.eql(-1); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations?scope=available"
+      }
+    },
+    {
+      "name": "21 Reject a request for expired food",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{expiredId}}/requests"
+      }
+    },
+    {
+      "name": "22 First NGO requests rice",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test(\"New request is pending\", () => { pm.expect(pm.response.json().request.decision).to.eql('pending'); });",
+              "pm.collectionVariables.set('firstId', pm.response.json().request.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/requests"
+      }
+    },
+    {
+      "name": "23 Reject a duplicate request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/requests"
+      }
+    },
+    {
+      "name": "24 Deny NGO acceptance",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/requests/{{firstId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"accepted\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "25 ngo signs out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "26 ngo2 signs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Session identity has the expected role\", () => { pm.expect(pm.response.json().user.role).to.eql('ngo'); });",
+              "pm.test(\"Session cookie is HTTP-only and SameSite\", () => { pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/HttpOnly.*SameSite=Lax/i); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{ngo2Email}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "27 Second NGO requests rice",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test(\"New request is pending\", () => { pm.expect(pm.response.json().request.decision).to.eql('pending'); });",
+              "pm.collectionVariables.set('secondId', pm.response.json().request.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/requests"
+      }
+    },
+    {
+      "name": "28 Hide competing NGO requests",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Only this NGO’s request appears\", () => { pm.expect(pm.response.json().donation.requests.map(r => r.id)).to.eql([pm.collectionVariables.get('secondId')]); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}"
+      }
+    },
+    {
+      "name": "29 ngo2 signs out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "30 donor signs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Session identity has the expected role\", () => { pm.expect(pm.response.json().user.role).to.eql('donor'); });",
+              "pm.test(\"Session cookie is HTTP-only and SameSite\", () => { pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/HttpOnly.*SameSite=Lax/i); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{donorEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "31 Reject the second NGO",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Only the selected request is rejected\", () => { pm.expect(pm.response.json().donation.requests.map(r => r.decision)).to.eql(['pending', 'rejected']); });",
+              "pm.test(\"Listing remains available\", () => { pm.expect(pm.response.json().donation.status).to.eql('available'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/requests/{{secondId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"rejected\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "32 Accept the first NGO",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Listing is reserved\", () => { pm.expect(pm.response.json().donation.status).to.eql('reserved'); });",
+              "pm.test(\"Exactly one winning request\", () => { pm.expect(pm.response.json().donation.requests.filter(r => r.decision === \"accepted\").map(r => r.id)).to.eql([pm.collectionVariables.get('firstId')]); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/requests/{{firstId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"accepted\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "33 donor signs out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "34 ngo2 signs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Session identity has the expected role\", () => { pm.expect(pm.response.json().user.role).to.eql('ngo'); });",
+              "pm.test(\"Session cookie is HTTP-only and SameSite\", () => { pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/HttpOnly.*SameSite=Lax/i); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{ngo2Email}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "35 Deny pickup by unselected NGO",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/pickup"
+      }
+    },
+    {
+      "name": "36 ngo2 signs out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "37 ngo signs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Session identity has the expected role\", () => { pm.expect(pm.response.json().user.role).to.eql('ngo'); });",
+              "pm.test(\"Session cookie is HTTP-only and SameSite\", () => { pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/HttpOnly.*SameSite=Lax/i); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{ngoEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "38 Block distribution before pickup",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/distribution"
+      }
+    },
+    {
+      "name": "39 Record pickup",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Listing is picked up\", () => { pm.expect(pm.response.json().donation.status).to.eql('picked_up'); });",
+              "pm.test(\"Pickup timestamp exists\", () => { pm.expect(pm.response.json().donation.pickedUpAt).to.be.a('string'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/pickup"
+      }
+    },
+    {
+      "name": "40 Record distribution",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Listing is distributed\", () => { pm.expect(pm.response.json().donation.status).to.eql('distributed'); });",
+              "pm.test(\"Distribution timestamp exists\", () => { pm.expect(pm.response.json().donation.distributedAt).to.be.a('string'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}/distribution"
+      }
+    },
+    {
+      "name": "41 ngo signs out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "42 admin signs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test(\"Session identity has the expected role\", () => { pm.expect(pm.response.json().user.role).to.eql('admin'); });",
+              "pm.test(\"Session cookie is HTTP-only and SameSite\", () => { pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/HttpOnly.*SameSite=Lax/i); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "43 Admin reviews final listing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const row = pm.response.json().donations.find(d => d.id === pm.collectionVariables.get('riceId'));",
+              "pm.test(\"Admin sees the winner and both timestamps\", () => { pm.expect(row.status).to.eql('distributed'); pm.expect(row.pickedUpAt).to.be.a('string'); pm.expect(row.distributedAt).to.be.a('string'); pm.expect(row.requests.find(r => r.decision === 'accepted').id).to.eql(pm.collectionVariables.get('firstId')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/donations"
+      }
+    },
+    {
+      "name": "44 Preserve completed donation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/donations/{{riceId}}"
+      }
+    },
+    {
+      "name": "45 admin signs out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    }
+  ]
+}

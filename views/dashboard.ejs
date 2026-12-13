@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= roles[user.role] %> dashboard | FoodShare</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/common.js"></script>
+  <script defer src="/assets/dashboard.js"></script>
+</head>
+<body class="workspace" data-role="<%= user.role %>">
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="<%= user.role === 'admin' ? '/admin' : '/dashboard' %>"><span class="logo" aria-hidden="true">✳</span> FoodShare</a>
+      <div class="account">
+        <span class="avatar" aria-hidden="true"><%= user.name.trim().slice(0, 1).toUpperCase() %></span>
+        <span class="account-name"><strong><%= user.name %></strong><small><%= roles[user.role] %></small></span>
+        <button type="button" id="logout" class="secondary">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell dashboard">
+    <header class="dashboard-intro">
+      <div>
+        <p class="eyebrow"><%= user.role === 'admin' ? 'Admin portal' : roles[user.role] + ' dashboard' %></p>
+        <h1><%= { donor: 'My donations', ngo: 'Find donations', admin: 'Donation oversight' }[user.role] %></h1>
+        <p><%= { donor: 'Manage listings, review NGO requests, and follow fulfillment.', ngo: 'Compare pickup deadlines and track the donations you request.', admin: 'Review registered NGOs and track donations from listing to distribution.' }[user.role] %></p>
+      </div>
+      <% if (user.role !== 'admin') { %>
+        <div class="dashboard-actions">
+          <% if (user.role === 'donor') { %>
+            <button type="button" id="new-donation" class="primary">＋ New donation</button>
+          <% } %>
+          <a href="/admin" class="portal-link">Admin portal</a>
+        </div>
+      <% } %>
+    </header>
+    <p id="notice" class="message" role="status" hidden></p>
+    <% if (user.role === 'ngo') { %>
+      <nav class="tabs" aria-label="Donation views">
+        <button type="button" data-scope="available" aria-pressed="true">Available food</button>
+        <button type="button" data-scope="history" aria-pressed="false">My requests</button>
+      </nav>
+    <% } %>
+    <% if (user.role === 'admin') { %>
+      <nav class="tabs" aria-label="Admin views">
+        <button type="button" data-admin-view="donations" aria-pressed="true">Donations</button>
+        <button type="button" data-admin-view="ngos" aria-pressed="false">NGOs</button>
+      </nav>
+    <% } %>
+    <div id="donation-view">
+    <div class="list-heading">
+      <div><h2 id="listing-title"><%= user.role === 'ngo' ? 'Pickup priority' : 'Donation records' %></h2>
+      <p id="listing-note" class="muted"><%= user.role === 'ngo' ? 'Earliest use-by deadline first.' : 'Select a listing to review its details.' %></p></div>
+      <small id="timezone" class="muted"></small>
+    </div>
+    <% if (user.role === 'admin') { %>
+      <div class="admin-filters">
+        <div>
+          <label for="source-filter">Food source</label>
+          <select id="source-filter">
+            <option value="">All food sources</option>
+            <% for (const [value, label] of Object.entries(donationSources)) { %>
+              <option value="<%= value %>"><%= label %></option>
+            <% } %>
+          </select>
+        </div>
+        <div>
+          <label for="status-filter">Donation status</label>
+          <select id="status-filter">
+            <option value="">All statuses</option>
+            <option value="available">Available</option>
+            <option value="reserved">Reserved</option>
+            <option value="picked_up">Picked up</option>
+            <option value="distributed">Distributed</option>
+            <option value="expired">Expired</option>
+          </select>
+        </div>
+        <button id="refresh-donations" class="secondary" type="button">Refresh</button>
+        <small id="donation-summary" class="muted" role="status"></small>
+      </div>
+    <% } %>
+    <section id="donations" aria-labelledby="listing-title" aria-busy="true">
+      <p class="empty">Loading donations…</p>
+    </section>
+    </div>
+    <% if (user.role === 'admin') { %>
+      <section id="ngo-view" aria-labelledby="ngo-title" hidden>
+        <div class="list-heading">
+          <div><h2 id="ngo-title">NGO directory</h2>
+          <p id="ngo-summary" class="muted" role="status"></p></div>
+          <button id="refresh-ngos" class="secondary" type="button">Refresh</button>
+        </div>
+        <div id="ngo-directory" aria-busy="false"></div>
+      </section>
+    <% } %>
+  </main>
+  <% if (user.role !== 'ngo') { %>
+    <dialog id="donation-dialog" aria-labelledby="donation-form-title">
+      <div class="dialog-header">
+        <h2 id="donation-form-title">New donation</h2>
+        <button type="button" id="close-dialog" class="secondary" aria-label="Close form">Close</button>
+      </div>
+      <p class="muted">List one whole lot. Times use your device’s timezone.</p>
+      <form id="donation-form" novalidate>
+        <label for="food">Food item</label>
+        <input id="food" name="food" placeholder="Vegetable rice" aria-describedby="food-error">
+        <small id="food-error" data-error="food"></small>
+        <label for="sourceType">Food source</label>
+        <select id="sourceType" name="sourceType" aria-describedby="sourceType-error">
+          <option value="unspecified">Unspecified</option>
+          <% for (const [value, label] of Object.entries(donationSources)) { %>
+            <% if (value !== 'unspecified') { %>
+              <option value="<%= value %>"><%= label %></option>
+            <% } %>
+          <% } %>
+        </select>
+        <small id="sourceType-error" data-error="sourceType"></small>
+        <div class="form-pair">
+          <div><label for="quantity">Quantity</label>
+          <input id="quantity" name="quantity" type="number" step="any" placeholder="25" aria-describedby="quantity-error">
+          <small id="quantity-error" data-error="quantity"></small></div>
+          <div><label for="unit">Unit</label>
+          <input id="unit" name="unit" placeholder="portions" aria-describedby="unit-error">
+          <small id="unit-error" data-error="unit"></small></div>
+        </div>
+        <label for="pickupLocation">Pickup location</label>
+        <input id="pickupLocation" name="pickupLocation" placeholder="Community kitchen, east entrance" aria-describedby="pickupLocation-error">
+        <small id="pickupLocation-error" data-error="pickupLocation"></small>
+        <div class="form-pair">
+          <div><label for="preparedAt">Prepared at</label>
+          <input id="preparedAt" name="preparedAt" type="datetime-local" step="1" aria-describedby="preparedAt-error">
+          <small id="preparedAt-error" data-error="preparedAt"></small></div>
+          <div><label for="useBy">Use by</label>
+          <input id="useBy" name="useBy" type="datetime-local" step="1" aria-describedby="useBy-error">
+          <small id="useBy-error" data-error="useBy"></small></div>
+        </div>
+        <p id="form-message" class="message" role="status" hidden></p>
+        <button type="submit" class="primary">Save donation</button>
+      </form>
+    </dialog>
+  <% } %>
+</body>
+</html>
